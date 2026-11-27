@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Escala 5x2">
+<title>Escala de Trabalho 5x2</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Arial, sans-serif; margin: 0; background: #f2f5f9; color: #222; font-size: 16px; }
+  header { background: #1565c0; color: white; padding: 14px 16px; position: sticky; top: 0; z-index: 5; }
+  header h1 { margin: 0; font-size: 19px; }
+  main { padding: 12px; max-width: 900px; margin: 0 auto; }
+  section { background: white; border-radius: 12px; padding: 12px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h2 { font-size: 16px; color: #1565c0; margin: 0 0 8px; }
+  label { display: block; font-size: 14px; color: #444; margin: 8px 0 4px; }
+  input[type=text], input[type=number], select { width: 100%; font-size: 16px; padding: 10px; border: 1px solid #bbb; border-radius: 8px; background: white; }
+  .linha { display: flex; gap: 8px; }
+  .linha > * { flex: 1; }
+  button { font-size: 16px; padding: 12px 14px; border: none; border-radius: 10px; background: #e3ecf8; color: #1565c0; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .4; }
+  button.primario { background: #1565c0; color: white; width: 100%; padding: 15px; font-size: 18px; margin-top: 4px; }
+  button.perigo { background: #fdecea; color: #c62828; }
+  ul.nomes { list-style: none; padding: 0; margin: 8px 0 0; max-height: 240px; overflow: auto; border: 1px solid #ddd; border-radius: 8px; }
+  ul.nomes li { padding: 10px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+  ul.nomes li.sel { background: #e3ecf8; }
+  .check { display: flex; gap: 10px; align-items: center; font-size: 15px; margin-top: 10px; }
+  .check input { width: 22px; height: 22px; }
+  #info { font-size: 14px; padding: 10px; border-radius: 8px; background: #e8f5e9; color: #1b5e20; margin: 0 0 10px; }
+  #info.aviso { background: #fff3e0; color: #a04000; }
+  #nav { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  #nav button { flex: 0 0 auto; padding: 10px 12px; font-size: 15px; }
+  #nav .rotulo { flex: 1; text-align: center; font-size: 14px; color: #333; font-weight: 600; }
+  .grade-wrap { background: white; border-radius: 12px; padding: 0; }
+  .semana { width: 100%; }
+  .semana.oculta { display: none; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; table-layout: fixed; }
+  th, td { border: 1px solid #bbb; text-align: center; height: 40px; padding: 0; }
+  th.nome, td.nome { width: 34%; text-align: left; padding: 0 6px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  th.nome { background: #eee; }
+  th.trab, td.trab { width: 12%; font-size: 13px; }
+  th.hol { background: #ffcdd2; }
+  th.fds { background: #dfe6ee; }
+  td.vazio, th.vazio { background: #f5f5f5; }
+  td.T { background: #c8e6c9; color: #1b5e20; font-weight: bold; font-size: 16px; }
+  td.F { background: #ffe0b2; color: #a04000; font-weight: bold; font-size: 16px; }
+  td.bad { box-shadow: inset 0 0 0 2px #d32f2f; }
+  tfoot td { font-weight: bold; background: #fafafa; }
+  .alerta { color: #c62828; }
+  .botoes { display: flex; gap: 8px; margin-top: 10px; }
+  .botoes button { flex: 1; }
+  .legenda { font-size: 13px; color: #555; margin: 8px 0; }
+  .ajuda { background: #f5f9ff; border: 1px solid #cfe0f7; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 8px; }
+  .ajuda ol { margin: 6px 0 8px 18px; padding: 0; }
+  #titulo-print { display: none; }
+  @media print {
+    body { background: white; margin: 0; }
+    body * { visibility: hidden; }
+    #titulo-print, #titulo-print *, #saida, #saida * { visibility: visible; }
+    #titulo-print { display: block; position: absolute; left: 0; top: 0; width: 100%; }
+    #saida { position: absolute; left: 0; top: 60px; width: 100%; }
+    .semana.oculta { display: block; }
+    .semana { page-break-after: always; }
+    th, td { height: 28px; font-size: 11px; }
+    td.T, td.F { font-size: 12px; }
+    @page { size: A4 portrait; margin: 8mm; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Escala de Trabalho 5x2</h1>
+</header>
+
+<main>
+  <section>
+    <h2>1. Empresa e mês</h2>
+    <label for="empresa">Nome da empresa ou setor</label>
+    <input type="text" id="empresa" value="COMERCIAL NOGUEIRA">
+    <div class="linha">
+      <div>
+        <label for="mes">Mês</label>
+        <select id="mes"></select>
+      </div>
+      <div>
+        <label for="ano">Ano</label>
+        <input type="number" id="ano" min="2000" max="2100">
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Colaboradores</h2>
+    <div class="linha">
+      <input type="text" id="novo" placeholder="Digite um nome" autocomplete="off">
+      <button id="btn-add">Adicionar</button>
+    </div>
+    <ul class="nomes" id="lista"></ul>
+    <div class="botoes">
+      <button id="btn-remover" class="perigo">Remover selecionado</button>
+      <button id="btn-limpar" class="perigo">Limpar lista</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Folgas</h2>
+    <label class="check"><input type="checkbox" id="rodizio" checked> Espalhar as folgas (rodízio) - recomendado</label>
+    <label for="par">Sem rodízio, todos folgam nos dias:</label>
+    <select id="par"></select>
+  </section>
+
+  <button class="primario" id="btn-gerar">GERAR ESCALA</button>
+
+  <section style="margin-top:14px">
+    <h2>Prévia da escala</h2>
+    <div id="info">Preencha os dados acima e toque em GERAR ESCALA.</div>
+    <div id="nav"></div>
+    <div class="grade-wrap"><div id="saida"></div></div>
+    <div class="legenda">Toque em uma célula para trocar T (trabalha) e F (folga). Cada linha é uma semana, de segunda a domingo.</div>
+    <div class="botoes">
+      <button id="btn-imprimir">Imprimir</button>
+      <button id="btn-pdf">Salvar em PDF</button>
+    </div>
+    <div class="botoes">
+      <button id="btn-atalho">Criar atalho na tela de início</button>
+    </div>
+    <div id="ajuda-atalho" class="ajuda" hidden>
+      <b>Como criar o atalho no iPhone:</b>
+      <ol>
+        <li>Abra esta página no <b>Safari</b>.</li>
+        <li>Toque no botão de <b>compartilhar</b> (quadrado com seta para cima), na barra de baixo.</li>
+        <li>Role a lista e toque em <b>Adicionar à Tela de Início</b>.</li>
+        <li>Toque em <b>Adicionar</b> no canto superior direito.</li>
+      </ol>
+      <div>Pronto: o ícone <b>Escala 5x2</b> fica na tela do iPhone. A página precisa estar em um endereço da internet para o atalho abrir a escala.</div>
+    </div>
+  </section>
+</main>
+
+<div id="titulo-print"></div>
+
+<script>
+const MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const LETRA_DIA = ["S","T","Q","Q","S","S","D"];
+const NOME_DIA = ["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
+const PARES = [
+  ["Sábado e domingo", 5], ["Domingo e segunda", 6], ["Segunda e terça", 0], ["Terça e quarta", 1],
+  ["Quarta e quinta", 2], ["Quinta e sexta", 3], ["Sexta e sábado", 4]
+];
+const FUNCIONARIOS_INICIAIS = [
+  "Márcia","Luciane","Maiane","Ivanildes","Cleonice","Mateus","Weskley","Albnild","Maria Gennefer","Edileide"
+];
+const FERIADOS = {
+  "01-01": "Confraternização Universal", "04-21": "Tiradentes", "05-01": "Dia do Trabalho",
+  "09-07": "Independência do Brasil", "10-12": "Nossa Senhora Aparecida", "11-02": "Finados",
+  "11-15": "Proclamação da República", "11-20": "Dia Nacional de Zumbi e da Consciência Negra",
+  "12-25": "Natal"
+};
+
+let nomes = FUNCIONARIOS_INICIAIS.slice();
+let selecionado = -1;
+let grade = null;
+let mesAno = {ano: 0, mes: 0};
+let semanaAtual = 0;
+
+const $ = id => document.getElementById(id);
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function diaSemana(ano, mes, dia) { // segunda = 0
+  return (new Date(ano, mes - 1, dia).getDay() + 6) % 7;
+}
+
+function diasDoMes(ano, mes) { return new Date(ano, mes, 0).getDate(); }
+
+function gerarGrade(ano, mes, qtd, inicio, rodizio) {
+  const dias = diasDoMes(ano, mes);
+  const grupos = rodizio ? 7 : 1;
+  const linhas = [];
+  for (let i = 0; i < qtd; i++) {
+    const grupo = i % grupos;
+    const w0 = rodizio ? (inicio + grupo) % 7 : inicio;
+    const linha = [];
+    for (let d = 1; d <= dias; d++) {
+      const off = (diaSemana(ano, mes, d) - w0 + 7) % 7;
+      linha.push(off < 2 ? "F" : "T");
+    }
+    linhas.push(linha);
+  }
+  return linhas;
+}
+
+function checar5x2(linha) {
+  const afetado = new Array(linha.length).fill(false);
+  let janelas = 0;
+  for (let k = 0; k + 7 <= linha.length; k++) {
+    let trab = 0;
+    for (let j = k; j < k + 7; j++) if (linha[j] === "T") trab++;
+    if (trab > 5) {
+      janelas++;
+      for (let j = k; j < k + 7; j++) afetado[j] = true;
+    }
+  }
+  return {janelas, afetado};
+}
+
+function feriadoDoDia(mes, dia) {
+  return FERIADOS[String(mes).padStart(2, "0") + "-" + String(dia).padStart(2, "0")] || "";
+}
+
+// Divide o mês em semanas (segunda a domingo). Cada semana é um array de 7 posições:
+// o número do dia, ou null quando a posição cai fora do mês.
+function montarSemanas(ano, mes, dias) {
+  const inicioMes = diaSemana(ano, mes, 1);
+  const semanas = [];
+  for (let d = 1; d <= dias; d++) {
+    const pos = inicioMes + d - 1;
+    const k = Math.floor(pos / 7);
+    const col = pos % 7;
+    if (!semanas[k]) semanas[k] = new Array(7).fill(null);
+    semanas[k][col] = d;
+  }
+  return semanas;
+}
+
+// ---- lista de colaboradores
+function desenharLista() {
+  const ul = $("lista");
+  ul.innerHTML = "";
+  nomes.forEach((n, i) => {
+    const li = document.createElement("li");
+    if (i === selecionado) li.className = "sel";
+    li.textContent = n;
+    li.onclick = () => { selecionado = (selecionado === i) ? -1 : i; desenharLista(); };
+    ul.appendChild(li);
+  });
+}
+
+function adicionar() {
+  const nome = $("novo").value.trim();
+  if (!nome) return;
+  nomes.push(nome);
+  $("novo").value = "";
+  selecionado = -1;
+  desenharLista();
+  invalidar();
+}
+
+function remover() {
+  if (selecionado < 0) { alert("Toque em um nome da lista para selecioná-lo."); return; }
+  nomes.splice(selecionado, 1);
+  selecionado = -1;
+  desenharLista();
+  invalidar();
+}
+
+function limpar() {
+  if (!nomes.length) return;
+  if (!confirm("Apagar todos os colaboradores da lista?")) return;
+  nomes = [];
+  selecionado = -1;
+  desenharLista();
+  invalidar();
+}
+
+function invalidar() {
+  grade = null;
+  $("saida").innerHTML = "";
+  $("nav").innerHTML = "";
+  setInfo("A lista mudou. Toque em GERAR ESCALA para atualizar.", true);
+}
+
+function setInfo(texto, aviso) {
+  const el = $("info");
+  el.textContent = texto;
+  el.className = aviso ? "aviso" : "";
+}
+
+// ---- escala
+function gerar() {
+  if (!nomes.length) { alert("Adicione pelo menos um colaborador."); return; }
+  const ano = parseInt($("ano").value, 10);
+  if (!(ano >= 2000 && ano <= 2100)) { alert("Digite um ano entre 2000 e 2100."); return; }
+  const mes = parseInt($("mes").value, 10) + 1;
+  const inicio = PARES[parseInt($("par").value, 10)][1];
+  mesAno = {ano, mes};
+  grade = gerarGrade(ano, mes, nomes.length, inicio, $("rodizio").checked);
+
+  // Abre na semana de hoje, se a escala for deste mês; senão, na primeira semana.
+  const hoje = new Date();
+  semanaAtual = 0;
+  if (hoje.getFullYear() === ano && hoje.getMonth() + 1 === mes) {
+    const semanas = montarSemanas(ano, mes, grade[0].length);
+    semanaAtual = semanas.findIndex(s => s.includes(hoje.getDate()));
+    if (semanaAtual < 0) semanaAtual = 0;
+  }
+  desenhar();
+}
+
+function desenhar() {
+  if (!grade) return;
+  const {ano, mes} = mesAno;
+  const dias = grade[0].length;
+  const semanas = montarSemanas(ano, mes, dias);
+  if (semanaAtual >= semanas.length) semanaAtual = semanas.length - 1;
+  if (semanaAtual < 0) semanaAtual = 0;
+
+  $("titulo-print").innerHTML = "<h2 style='margin:0 0 6px'>Escala de Trabalho 5x2 - " + esc($("empresa").value) + "</h2><div>" + MESES[mes - 1] + " de " + ano + "</div>";
+
+  const infos = nomes.map((_, i) => checar5x2(grade[i]));
+  let comAlerta = infos.filter(x => x.janelas > 0).length;
+
+  let saida = "";
+  semanas.forEach((dd, k) => {
+    let h = "<div class='semana" + (k === semanaAtual ? "" : " oculta") + "'><table>";
+    h += "<colgroup><col style='width:34%'>";
+    for (let c = 0; c < 7; c++) h += "<col style='width:" + (54 / 7).toFixed(2) + "%'>";
+    h += "<col style='width:12%'></colgroup>";
+    h += "<thead><tr><th class='nome' rowspan='2'>Colaborador</th>";
+    dd.forEach((d, c) => {
+      if (d === null) { h += "<th class='vazio'></th>"; return; }
+      const fer = feriadoDoDia(mes, d);
+      const cls = fer ? "hol" : (c >= 5 ? "fds" : "");
+      h += "<th class='" + cls + "' title='" + esc(fer) + "'>" + d + "</th>";
+    });
+    h += "<th class='trab' rowspan='2'>Trab.</th></tr><tr>";
+    for (let c = 0; c < 7; c++) {
+      const cls = dd[c] !== null && feriadoDoDia(mes, dd[c]) ? "hol" : (c >= 5 ? "fds" : "");
+      h += "<th class='" + cls + "' title='" + NOME_DIA[c] + "'>" + LETRA_DIA[c] + "</th>";
+    }
+    h += "</tr></thead><tbody>";
+
+    const totalDia = new Array(7).fill(0);
+    nomes.forEach((nome, i) => {
+      const linha = grade[i];
+      const {janelas, afetado} = infos[i];
+      let trab = 0;
+      h += "<tr><td class='nome'>" + esc(nome) + (janelas ? " <span class='alerta'>⚠</span>" : "") + "</td>";
+      for (let c = 0; c < 7; c++) {
+        const d = dd[c];
+        if (d === null) { h += "<td class='vazio'></td>"; continue; }
+        const idx = d - 1;
+        const v = linha[idx];
+        if (v === "T") { trab++; totalDia[c]++; }
+        h += "<td class='cell " + v + (afetado[idx] ? " bad" : "") + "' data-i='" + i + "' data-d='" + idx + "'>" + v + "</td>";
+      }
+      h += "<td class='trab'>" + trab + "</td></tr>";
+    });
+    h += "</tbody><tfoot><tr><td class='nome'>Trabalhando no dia</td>";
+    for (let c = 0; c < 7; c++) h += "<td>" + (dd[c] !== null ? totalDia[c] : "") + "</td>";
+    h += "<td></td></tr></tfoot></table></div>";
+    saida += h;
+  });
+  $("saida").innerHTML = saida;
+
+  // Barra de navegação entre semanas
+  const primeiro = semanas[semanaAtual].find(x => x !== null);
+  const ultimo = semanas[semanaAtual].slice().reverse().find(x => x !== null);
+  $("nav").innerHTML = "";
+  const ant = document.createElement("button");
+  ant.textContent = "◀";
+  ant.disabled = semanaAtual === 0;
+  ant.onclick = () => { semanaAtual--; desenhar(); };
+  const rot = document.createElement("div");
+  rot.className = "rotulo";
+  rot.textContent = "Semana " + (semanaAtual + 1) + " de " + semanas.length + " (dias " + primeiro + " a " + ultimo + ")";
+  const prox = document.createElement("button");
+  prox.textContent = "▶";
+  prox.disabled = semanaAtual === semanas.length - 1;
+  prox.onclick = () => { semanaAtual++; desenhar(); };
+  $("nav").append(ant, rot, prox);
+
+  if (comAlerta) setInfo("Atenção: " + comAlerta + " colaborador(es) com mais de 5 dias trabalhados em 7 (marcados com ⚠).", true);
+  else setInfo("Escala pronta. Toque em uma célula para trocar T e F.", false);
+}
+
+function alternar(i, d) {
+  grade[i][d] = grade[i][d] === "T" ? "F" : "T";
+  desenhar();
+}
+
+// ---- eventos
+$("saida").addEventListener("click", e => {
+  const td = e.target.closest("td.cell");
+  if (td) alternar(parseInt(td.dataset.i, 10), parseInt(td.dataset.d, 10));
+});
+$("btn-add").onclick = adicionar;
+$("novo").addEventListener("keydown", e => { if (e.key === "Enter") adicionar(); });
+$("btn-remover").onclick = remover;
+$("btn-limpar").onclick = limpar;
+$("btn-gerar").onclick = gerar;
+$("btn-imprimir").onclick = () => {
+  if (!grade) { alert("Gere a escala antes de imprimir."); return; }
+  window.print();
+};
+$("btn-pdf").onclick = salvarPDF;
+$("btn-atalho").onclick = () => { const a = $("ajuda-atalho"); a.hidden = !a.hidden; };
+
+// ---- PDF: gerado aqui mesmo, sem biblioteca externa (funciona offline)
+const PT = 2.8346;            // 1 mm em pontos
+const PAG_W = 297, PAG_H = 210; // A4 deitado, em mm
+
+function corPDF(c) { return (c[0] / 255).toFixed(3) + " " + (c[1] / 255).toFixed(3) + " " + (c[2] / 255).toFixed(3); }
+
+// Deixa o texto seguro para o PDF (Helvetica com WinAnsi) e escapa parênteses e barras.
+function textoPDF(s) {
+  return String(s)
+    .replace(/[^\x20-\x7E -ÿ]/g, "?")
+    .replace(/[\\()]/g, m => "\\" + m);
+}
+
+function caixaPDF(ops, x, y, w, h, cor) {
+  ops.push(corPDF(cor) + " rg 0.588 0.588 0.588 RG 0.2 w " +
+    (x * PT).toFixed(2) + " " + ((PAG_H - y - h) * PT).toFixed(2) + " " +
+    (w * PT).toFixed(2) + " " + (h * PT).toFixed(2) + " re B");
+}
+
+function textoCaixaPDF(ops, s, x, y, w, h, tam, negrito, cor, centro) {
+  const larg = String(s).length * tam * (negrito ? 0.6 : 0.52);
+  const xPt = centro ? x * PT + (w * PT - larg) / 2 : (x + 1.5) * PT;
+  const yPt = (PAG_H - y - h / 2) * PT - tam * 0.35;
+  ops.push("BT /" + (negrito ? "F2" : "F1") + " " + tam + " Tf " + corPDF(cor) + " rg " +
+    xPt.toFixed(2) + " " + yPt.toFixed(2) + " Td (" + textoPDF(s) + ") Tj ET");
+}
+
+// Monta o arquivo PDF inteiro: uma página por conteúdo.
+function criarPDF(conteudos) {
+  const n = conteudos.length;
+  const objs = [];
+  objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  const kids = [];
+  for (let i = 0; i < n; i++) kids.push((5 + 2 * i) + " 0 R");
+  objs[2] = "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>";
+  objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+  objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+  conteudos.forEach((c, i) => {
+    const p = 5 + 2 * i, cn = p + 1;
+    objs[p] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + (PAG_W * PT).toFixed(2) + " " + (PAG_H * PT).toFixed(2) +
+      "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + cn + " 0 R >>";
+    objs[cn] = "<< /Length " + c.length + " >>\nstream\n" + c + "\nendstream";
+  });
+
+  const total = 5 + 2 * n; // primeiro número livre
+  let s = "%PDF-1.4\n";
+  const pos = [];
+  for (let k = 1; k < total; k++) {
+    pos[k] = s.length;
+    s += k + " 0 obj\n" + objs[k] + "\nendobj\n";
+  }
+  const xref = s.length;
+  s += "xref\n0 " + total + "\n0000000000 65535 f \n";
+  for (let k = 1; k < total; k++) s += String(pos[k]).padStart(10, "0") + " 00000 n \n";
+  s += "trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
+
+  const bytes = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i) & 0xFF;
+  return bytes;
+}
+
+function baixarArquivo(bytes, nome) {
+  const blob = new Blob([bytes], {type: "application/pdf"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+}
+
+function salvarPDF() {
+  if (!grade) { alert("Gere a escala antes de salvar."); return; }
+  const {ano, mes} = mesAno;
+  const semanas = montarSemanas(ano, mes, grade[0].length);
+  const infos = nomes.map((_, i) => checar5x2(grade[i]));
+  const empresa = $("empresa").value.trim() || "Empresa";
+  const margem = 10, colNome = 70, colTrab = 18;
+  const colDia = (PAG_W - 2 * margem - colNome - colTrab) / 7;
+  const altura = Math.max(5, Math.min(9, 130 / (nomes.length + 2)));
+  const xTrab = margem + colNome + 7 * colDia;
+
+  const paginas = semanas.map((dd, k) => {
+    const ops = ["0.588 0.588 0.588 RG"];
+    let y = 14;
+    textoCaixaPDF(ops, "Escala de Trabalho 5x2 - " + empresa, margem, y, 260, 7, 14, true, [0, 0, 0], false);
+    y += 7;
+    textoCaixaPDF(ops, MESES[mes - 1] + " de " + ano + "   |   Semana " + (k + 1) + " de " + semanas.length,
+      margem, y, 260, 6, 11, false, [0, 0, 0], false);
+    y += 6;
+
+    // Cabeçalho
+    caixaPDF(ops, margem, y, colNome, altura, [238, 238, 238]);
+    textoCaixaPDF(ops, "Colaborador", margem, y, colNome, altura, 9, true, [0, 0, 0], true);
+    dd.forEach((d, c) => {
+      const x = margem + colNome + c * colDia;
+      const cor = d === null ? [245, 245, 245] : (feriadoDoDia(mes, d) ? [255, 205, 210] : (c >= 5 ? [223, 230, 238] : [238, 238, 238]));
+      caixaPDF(ops, x, y, colDia, altura, cor);
+      if (d !== null) textoCaixaPDF(ops, NOME_DIA[c] + " " + d, x, y, colDia, altura, 9, true, [0, 0, 0], true);
+    });
+    caixaPDF(ops, xTrab, y, colTrab, altura, [238, 238, 238]);
+    textoCaixaPDF(ops, "Trab.", xTrab, y, colTrab, altura, 9, true, [0, 0, 0], true);
+    y += altura;
+
+    // Uma linha por pessoa
+    const totalDia = new Array(7).fill(0);
+    nomes.forEach((nome, i) => {
+      const {janelas, afetado} = infos[i];
+      let trab = 0;
+      let txt = nome.length > 34 ? nome.slice(0, 31) + "..." : nome;
+      if (janelas) txt += " !";
+      caixaPDF(ops, margem, y, colNome, altura, [255, 255, 255]);
+      textoCaixaPDF(ops, txt, margem, y, colNome, altura, 9, false, [0, 0, 0], false);
+      dd.forEach((d, c) => {
+        const x = margem + colNome + c * colDia;
+        if (d === null) { caixaPDF(ops, x, y, colDia, altura, [245, 245, 245]); return; }
+        const idx = d - 1;
+        const v = grade[i][idx];
+        if (v === "T") { trab++; totalDia[c]++; }
+        caixaPDF(ops, x, y, colDia, altura, v === "T" ? [200, 230, 201] : [255, 224, 178]);
+        textoCaixaPDF(ops, v, x, y, colDia, altura, 10, true, v === "T" ? [27, 94, 32] : [160, 64, 0], true);
+        if (afetado[idx]) {
+          // contorno vermelho nos dias de uma janela com mais de 5 dias trabalhados
+          ops.push("0.827 0.184 0.184 RG 0.6 w " + ((x + 0.3) * PT).toFixed(2) + " " +
+            ((PAG_H - y - altura + 0.3) * PT).toFixed(2) + " " + ((colDia - 0.6) * PT).toFixed(2) + " " +
+            ((altura - 0.6) * PT).toFixed(2) + " re S");
+        }
+      });
+      caixaPDF(ops, xTrab, y, colTrab, altura, [255, 255, 255]);
+      textoCaixaPDF(ops, String(trab), xTrab, y, colTrab, altura, 9, false, [0, 0, 0], true);
+      y += altura;
+    });
+
+    // Totais por dia
+    caixaPDF(ops, margem, y, colNome, altura, [250, 250, 250]);
+    textoCaixaPDF(ops, "Trabalhando no dia", margem, y, colNome, altura, 9, true, [0, 0, 0], false);
+    dd.forEach((d, c) => {
+      const x = margem + colNome + c * colDia;
+      caixaPDF(ops, x, y, colDia, altura, [250, 250, 250]);
+      if (d !== null) textoCaixaPDF(ops, String(totalDia[c]), x, y, colDia, altura, 9, true, [0, 0, 0], true);
+    });
+    caixaPDF(ops, xTrab, y, colTrab, altura, [250, 250, 250]);
+
+    textoCaixaPDF(ops, "T = trabalho   F = folga   ! = mais de 5 dias trabalhados em 7", margem, y + altura + 5, 260, 5, 8, false, [90, 90, 90], false);
+    return ops.join("\n");
+  });
+
+  baixarArquivo(criarPDF(paginas), "Escala 5x2 - " + MESES[mes - 1] + " " + ano + ".pdf");
+}
+
+// preenche os seletores e a data atual
+MESES.forEach((m, i) => $("mes").add(new Option(m, i)));
+PARES.forEach((p, i) => $("par").add(new Option(p[0], i)));
+const hoje = new Date();
+$("mes").value = hoje.getMonth();
+$("ano").value = hoje.getFullYear();
+desenharLista();
+</script>
+</body>
+</html>
