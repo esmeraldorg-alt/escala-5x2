@@ -45,6 +45,9 @@
   td.vazio, th.vazio { background: #f5f5f5; }
   td.T { background: #c8e6c9; color: #1b5e20; font-weight: bold; font-size: 16px; }
   td.F { background: #ffe0b2; color: #a04000; font-weight: bold; font-size: 16px; }
+  td.A { background: #cfd8dc; color: #37474f; font-weight: bold; font-size: 14px; }
+  .aus-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid #eee; font-size: 14px; }
+  .aus-item button { padding: 6px 10px; font-size: 14px; }
   td.bad { box-shadow: inset 0 0 0 2px #d32f2f; }
   tfoot td { font-weight: bold; background: #fafafa; }
   .alerta { color: #c62828; }
@@ -111,6 +114,27 @@
     <select id="par"></select>
   </section>
 
+  <section>
+    <h2>4. Férias e afastamentos (opcional)</h2>
+    <label for="aus-pessoa">Colaborador</label>
+    <select id="aus-pessoa"></select>
+    <div class="linha">
+      <div>
+        <label for="aus-de">Do dia</label>
+        <input type="number" id="aus-de" min="1" max="31">
+      </div>
+      <div>
+        <label for="aus-ate">Até o dia</label>
+        <input type="number" id="aus-ate" min="1" max="31">
+      </div>
+    </div>
+    <div class="botoes">
+      <button id="btn-aus-add">Adicionar período</button>
+    </div>
+    <ul class="nomes" id="lista-aus"></ul>
+    <div class="legenda">Quem está de férias ou afastado não é escalado nesses dias (aparece como A). Se mudar o mês, o período só vale no mês em que foi cadastrado.</div>
+  </section>
+
   <button class="primario" id="btn-gerar">GERAR ESCALA</button>
 
   <section style="margin-top:14px">
@@ -118,7 +142,7 @@
     <div id="info">Preencha os dados acima e toque em GERAR ESCALA.</div>
     <div id="nav"></div>
     <div class="grade-wrap"><div id="saida"></div></div>
-    <div class="legenda">Toque em uma célula para trocar T (trabalha) e F (folga). Cada linha é uma semana, de segunda a domingo.</div>
+    <div class="legenda">Toque em uma célula para trocar T (trabalha) e F (folga). A = férias ou afastamento. Cada linha é uma semana, de segunda a domingo.</div>
     <div class="botoes">
       <button id="btn-imprimir">Imprimir</button>
       <button id="btn-pdf">Salvar em PDF</button>
@@ -164,6 +188,7 @@ let selecionado = -1;
 let grade = null;
 let mesAno = {ano: 0, mes: 0};
 let semanaAtual = 0;
+let ausencias = []; // {nome, ano, mes, de, ate}: férias ou afastamento, dias do mês
 
 const $ = id => document.getElementById(id);
 
@@ -227,8 +252,86 @@ function montarSemanas(ano, mes, dias) {
   return semanas;
 }
 
+// Marca como "A" os dias de férias ou afastamento de cada pessoa no mês escolhido.
+// Função pura: recebe e devolve a grade, sem tocar na tela.
+function aplicarAusencias(grade, nomes, ausencias, ano, mes) {
+  const dias = grade.length ? grade[0].length : 0;
+  ausencias.forEach(a => {
+    if (a.ano !== ano || a.mes !== mes) return;
+    const i = nomes.indexOf(a.nome);
+    if (i < 0) return;
+    for (let d = a.de; d <= a.ate && d <= dias; d++) grade[i][d - 1] = "A";
+  });
+  return grade;
+}
+
+// Confere um período digitado. Devolve a mensagem de erro, ou "" quando está certo.
+function validarAusencia(de, ate, mes, ano) {
+  const max = diasDoMes(ano, mes);
+  if (!Number.isInteger(de) || !Number.isInteger(ate)) return "Digite o dia inicial e o dia final.";
+  if (de < 1 || ate > max) return "Use dias entre 1 e " + max + " neste mês.";
+  if (de > ate) return "O dia inicial não pode ser depois do dia final.";
+  return "";
+}
+
+function adicionarAusencia() {
+  if (!nomes.length) { alert("Adicione um colaborador antes."); return; }
+  const nome = nomes[parseInt($("aus-pessoa").value, 10)];
+  const ano = parseInt($("ano").value, 10);
+  const mes = parseInt($("mes").value, 10) + 1;
+  const de = parseInt($("aus-de").value, 10);
+  const ate = parseInt($("aus-ate").value, 10);
+  if (!(ano >= 2000 && ano <= 2100)) { alert("Digite um ano entre 2000 e 2100."); return; }
+  const erro = validarAusencia(de, ate, mes, ano);
+  if (erro) { alert(erro); return; }
+  ausencias.push({nome, ano, mes, de, ate});
+  $("aus-de").value = "";
+  $("aus-ate").value = "";
+  desenharAusencias();
+  invalidar();
+}
+
+function removerAusencia(k) {
+  ausencias.splice(k, 1);
+  desenharAusencias();
+  invalidar();
+}
+
+function desenharAusencias() {
+  const ul = $("lista-aus");
+  ul.innerHTML = "";
+  if (!ausencias.length) {
+    const li = document.createElement("li");
+    li.className = "aus-item";
+    li.textContent = "Ninguém de férias ou afastado.";
+    ul.appendChild(li);
+    return;
+  }
+  ausencias.forEach((a, k) => {
+    const li = document.createElement("li");
+    li.className = "aus-item";
+    const txt = document.createElement("span");
+    txt.textContent = a.nome + ": dia " + a.de + " a " + a.ate + " de " + MESES[a.mes - 1] + " de " + a.ano;
+    const del = document.createElement("button");
+    del.textContent = "Remover";
+    del.className = "perigo";
+    del.onclick = () => removerAusencia(k);
+    li.append(txt, del);
+    ul.appendChild(li);
+  });
+}
+
 // ---- lista de colaboradores
 function desenharLista() {
+  // Tira férias de quem já não está na lista
+  ausencias = ausencias.filter(a => nomes.includes(a.nome));
+  const sel = $("aus-pessoa");
+  const anterior = sel.value;
+  sel.innerHTML = "";
+  nomes.forEach((n, i) => sel.add(new Option(n, i)));
+  if (anterior !== "" && anterior < nomes.length) sel.value = anterior;
+  desenharAusencias();
+
   const ul = $("lista");
   ul.innerHTML = "";
   nomes.forEach((n, i) => {
@@ -289,6 +392,7 @@ function gerar() {
   const inicio = PARES[parseInt($("par").value, 10)][1];
   mesAno = {ano, mes};
   grade = gerarGrade(ano, mes, nomes.length, inicio, $("rodizio").checked);
+  aplicarAusencias(grade, nomes, ausencias, ano, mes);
 
   // Abre na semana de hoje, se a escala for deste mês; senão, na primeira semana.
   const hoje = new Date();
@@ -379,6 +483,7 @@ function desenhar() {
 }
 
 function alternar(i, d) {
+  if (grade[i][d] === "A") { alert("Esta pessoa está de férias ou afastada neste dia. Tire o período na seção 4 para mudar."); return; }
   grade[i][d] = grade[i][d] === "T" ? "F" : "T";
   desenhar();
 }
@@ -392,6 +497,7 @@ $("btn-add").onclick = adicionar;
 $("novo").addEventListener("keydown", e => { if (e.key === "Enter") adicionar(); });
 $("btn-remover").onclick = remover;
 $("btn-limpar").onclick = limpar;
+$("btn-aus-add").onclick = adicionarAusencia;
 $("btn-gerar").onclick = gerar;
 $("btn-imprimir").onclick = () => {
   if (!grade) { alert("Gere a escala antes de imprimir."); return; }
@@ -520,8 +626,10 @@ function salvarPDF() {
         const idx = d - 1;
         const v = grade[i][idx];
         if (v === "T") { trab++; totalDia[c]++; }
-        caixaPDF(ops, x, y, colDia, altura, v === "T" ? [200, 230, 201] : [255, 224, 178]);
-        textoCaixaPDF(ops, v, x, y, colDia, altura, 10, true, v === "T" ? [27, 94, 32] : [160, 64, 0], true);
+        const corCaixa = v === "T" ? [200, 230, 201] : (v === "A" ? [207, 216, 220] : [255, 224, 178]);
+        const corTexto = v === "T" ? [27, 94, 32] : (v === "A" ? [55, 71, 79] : [160, 64, 0]);
+        caixaPDF(ops, x, y, colDia, altura, corCaixa);
+        textoCaixaPDF(ops, v, x, y, colDia, altura, 10, true, corTexto, true);
         if (afetado[idx]) {
           // contorno vermelho nos dias de uma janela com mais de 5 dias trabalhados
           ops.push("0.827 0.184 0.184 RG 0.6 w " + ((x + 0.3) * PT).toFixed(2) + " " +
@@ -544,7 +652,7 @@ function salvarPDF() {
     });
     caixaPDF(ops, xTrab, y, colTrab, altura, [250, 250, 250]);
 
-    textoCaixaPDF(ops, "T = trabalho   F = folga   ! = mais de 5 dias trabalhados em 7", margem, y + altura + 5, 260, 5, 8, false, [90, 90, 90], false);
+    textoCaixaPDF(ops, "T = trabalho   F = folga   A = ferias ou afastamento   ! = mais de 5 dias trabalhados em 7", margem, y + altura + 5, 260, 5, 8, false, [90, 90, 90], false);
     return ops.join("\n");
   });
 
