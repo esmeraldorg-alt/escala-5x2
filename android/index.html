@@ -187,12 +187,34 @@ const FERIADOS = {
   "12-25": "Natal"
 };
 
-let nomes = FUNCIONARIOS_INICIAIS.slice();
+// Dados guardados no próprio celular (localStorage). Ficam até alguém limpar o navegador.
+const CHAVE_DADOS = "escala5x2-saoluis-v1";
+
+function carregarDados() {
+  try {
+    const d = JSON.parse(localStorage.getItem(CHAVE_DADOS) || "null");
+    if (d && Array.isArray(d.nomes)) return d;
+  } catch (e) { /* dado corrompido ou armazenamento bloqueado: começa limpo */ }
+  return null;
+}
+
+function salvarDados() {
+  try {
+    localStorage.setItem(CHAVE_DADOS, JSON.stringify({
+      nomes: nomes,
+      ausencias: ausencias,
+      empresa: $("empresa").value
+    }));
+  } catch (e) { /* armazenamento cheio ou bloqueado: a escala continua funcionando */ }
+}
+
+const dadosSalvos = carregarDados();
+let nomes = dadosSalvos ? dadosSalvos.nomes : FUNCIONARIOS_INICIAIS.slice();
 let selecionado = -1;
 let grade = null;
 let mesAno = {ano: 0, mes: 0};
 let semanaAtual = 0;
-let ausencias = []; // {nome, ano, mes, de, ate}: férias ou afastamento, dias do mês
+let ausencias = dadosSalvos && Array.isArray(dadosSalvos.ausencias) ? dadosSalvos.ausencias : []; // {nome, ano, mes, de, ate}
 
 const $ = id => document.getElementById(id);
 
@@ -302,6 +324,7 @@ function removerAusencia(k) {
 }
 
 function desenharAusencias() {
+  salvarDados(); // toda mudança de nomes ou férias passa por aqui
   const ul = $("lista-aus");
   ul.innerHTML = "";
   if (!ausencias.length) {
@@ -684,6 +707,8 @@ PARES.forEach((p, i) => $("par").add(new Option(p[0], i)));
 const hoje = new Date();
 $("mes").value = hoje.getMonth();
 $("ano").value = hoje.getFullYear();
+if (dadosSalvos && dadosSalvos.empresa) $("empresa").value = dadosSalvos.empresa;
+$("empresa").addEventListener("input", salvarDados);
 desenharLista();
 
 // Registra o service worker: deixa a página abrir sem internet depois da primeira vez
